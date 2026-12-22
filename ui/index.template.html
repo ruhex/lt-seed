@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>LT-Seed — Minimal High-Performance Torrent UI</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none'%3E%3Ccircle cx='32' cy='32' r='27' fill='%230c192c' stroke='%2338bdf8' stroke-width='2.8'/%3E%3Cpath d='M10 42C16 20 34 14 44 22C50 27 48 36 40 36C35 36 33 32 36 29C31 28 27 33 29 40C31 46 42 48 54 42C49 52 39 58 29 57C19 56 12 50 10 42Z' fill='%2338bdf8'/%3E%3Cpath d='M17 34C22 21 35 17 42 23' stroke='%23f8fafc' stroke-width='3.6' stroke-linecap='round'/%3E%3Ccircle cx='48' cy='18' r='3' fill='%23fde047'/%3E%3C/svg%3E">
+<style>
+/* __UI_STYLES__ */
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <svg width="24" height="24" viewBox="0 0 64 64" fill="none" aria-hidden="true" style="flex-shrink:0;">
+      <circle cx="32" cy="32" r="27" fill="#0c192c" stroke="#38bdf8" stroke-width="2.8"/>
+      <path d="M10 42C16 20 34 14 44 22C50 27 48 36 40 36C35 36 33 32 36 29C31 28 27 33 29 40C31 46 42 48 54 42C49 52 39 58 29 57C19 56 12 50 10 42Z" fill="#38bdf8"/>
+      <path d="M17 34C22 21 35 17 42 23" stroke="#f8fafc" stroke-width="3.6" stroke-linecap="round"/>
+      <circle cx="48" cy="18" r="3" fill="#fde047"/>
+    </svg>
+    <span>LT-SEED</span>
+    <span class="badge" id="lt-version">libtorrent 2.1.3</span>
+    <span class="badge" id="ws-status">Connecting...</span>
+    <div class="header-actions">
+      <button type="button" class="btn btn-lang" id="lang-btn" data-i18n-title="switch_lang">RU</button>
+      <button type="button" class="btn btn-logout" id="logout-btn" data-i18n-title="logout_title" data-icon="logout" data-icon-cls="ico ico-sm"></button>
+    </div>
+  </div>
+  <div class="telemetry">
+    <div class="stat"><span class="stat-label">Upload</span><span class="stat-val up" id="t-up">0.0 Mbps</span></div>
+    <div class="stat"><span class="stat-label">Download</span><span class="stat-val down" id="t-dl">0.0 Mbps</span></div>
+    <div class="stat" id="stat-proc-ram" data-i18n-title="ram_title"><span class="stat-label">LT-Seed RAM</span><span class="stat-val" id="t-proc-ram">—</span></div>
+    <div class="stat" id="stat-cache" data-i18n-title="cache_title"><span class="stat-label">Page Cache</span><span class="stat-val" id="t-cache">—</span></div>
+    <div class="stat"><span class="stat-label">SSD Write</span><span class="stat-val ssd" id="t-ssd">0.00 MB/s</span></div>
+    <div class="stat"><span class="stat-label">Peers</span><span class="stat-val" id="t-peers">0</span></div>
+  </div>
+</header>
+
+<div class="toolbar">
+  <div class="toolbar-row toolbar-top">
+    <div class="toolbar-left">
+      <button type="button" class="btn btn-primary" id="btn-open-add" data-i18n-title="add_title">
+        <span data-icon="plus" data-icon-cls="ico"></span>
+        <span data-i18n="add">Add</span>
+      </button>
+      <div class="bulk-actions desktop-bulk">
+        <button type="button" class="btn btn-icon" data-bulk="resume" data-i18n-title="start" data-icon="play"></button>
+        <button type="button" class="btn btn-icon" data-bulk="pause" data-i18n-title="pause" data-icon="pause"></button>
+        <button type="button" class="btn btn-icon btn-danger" data-bulk="delete" data-i18n-title="delete" data-icon="trash"></button>
+      </div>
+    </div>
+
+    <div class="toolbar-right">
+      <button type="button" class="btn sq-toggle active" id="sq-toggle-btn">
+        <span data-icon="zap" data-icon-cls="ico ico-sm"></span>
+        <span id="sq-toggle-label">3/8</span>
+        <span class="sq-dot" id="sq-dot"></span>
+      </button>
+
+      <button type="button" class="btn stats-toggle" id="stats-toggle-btn">
+        <span class="dot"></span>
+        <span id="stats-ico-on" data-icon="radio" data-icon-cls="ico ico-sm"></span>
+        <span id="stats-ico-off" data-icon="radioOff" data-icon-cls="ico ico-sm" style="display:none;"></span>
+        <span id="stats-toggle-label">ON</span>
+      </button>
+
+      <button type="button" class="btn btn-icon" id="settings-btn" data-i18n-title="settings_title">
+        <span data-icon="settings"></span>
+        <span class="warn-dot" id="peerid-restart-warn" data-i18n-title="restart_warn_title">↻</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="bulk-actions mobile-bulk">
+    <button type="button" class="btn" data-bulk="resume" data-i18n-title="start" data-icon="play"></button>
+    <button type="button" class="btn" data-bulk="pause" data-i18n-title="pause" data-icon="pause"></button>
+    <button type="button" class="btn btn-danger" data-bulk="delete" data-i18n-title="delete" data-icon="trash"></button>
+  </div>
+
+  <div class="toolbar-row toolbar-filters">
+    <div class="tabs" id="filter-tabs">
+      <div class="tab active" data-filter="all"><span data-i18n="tab_all">All</span> (<span id="c-all">0</span>)</div>
+      <div class="tab" data-filter="favorites" data-i18n-title="tab_fav_title">★ (<span id="c-fav">0</span>)</div>
+      <div class="tab" data-filter="seeding"><span data-i18n="tab_seeding">Seeding</span> (<span id="c-seed">0</span>)</div>
+      <div class="tab" data-filter="downloading"><span data-i18n="tab_downloading">Downloading</span> (<span id="c-dl">0</span>)</div>
+      <div class="tab" data-filter="paused"><span data-i18n="tab_paused">Paused</span> (<span id="c-pause">0</span>)</div>
+    </div>
+
+    <div class="filter-controls">
+      <div class="search-wrap">
+        <input type="text" id="search" data-i18n-placeholder="search_ph" placeholder="">
+        <button type="button" class="search-clear" id="search-clear" data-i18n-title="search_clear_title">×</button>
+      </div>
+      <div class="mobile-sort-wrap">
+        <select id="mobile-sort" data-i18n-title="sort_label">
+          <option value="addedAt" data-i18n="col_added">Added</option>
+          <option value="upRate" data-i18n="col_up">Upload</option>
+          <option value="dlRate" data-i18n="col_dl">Download</option>
+          <option value="progress" data-i18n="sort_progress">Progress</option>
+          <option value="size" data-i18n="col_size">Size</option>
+          <option value="favorite" data-i18n="sort_fav">Favorites ★</option>
+          <option value="peers" data-i18n="col_peers">Peers</option>
+          <option value="name" data-i18n="col_name">Name</option>
+        </select>
+        <button type="button" class="btn" id="mobile-sort-dir" data-i18n-title="sort_dir_title">▼</button>
+      </div>
+      <button type="button" class="btn btn-icon btn-reset-filter" id="btn-reset-filters" data-i18n-title="reset_filters_title" data-icon="rotateCcw" data-icon-cls="ico ico-sm"></button>
+    </div>
+  </div>
+</div>
+
+<div class="table-head" id="table-head">
+  <div class="c-cb"><input type="checkbox" id="select-all"></div>
+  <div class="c-fav" data-sort="favorite" data-i18n-title="sort_fav_title">★<span class="sort-arrow"></span></div>
+  <div data-sort="name"><span data-i18n="col_name">Name</span><span class="sort-arrow"></span></div>
+  <div data-sort="trackerHost"><span data-i18n="col_post">Post</span><span class="sort-arrow"></span></div>
+  <div data-sort="addedAt"><span data-i18n="col_added">Added</span><span class="sort-arrow"></span></div>
+  <div class="num" data-sort="size"><span data-i18n="col_size">Size</span><span class="sort-arrow"></span></div>
+  <div data-sort="progress"><span data-i18n="col_status">Status / %</span><span class="sort-arrow"></span></div>
+  <div class="num" data-sort="upRate"><span data-i18n="col_up">Upload</span><span class="sort-arrow"></span></div>
+  <div class="num" data-sort="dlRate"><span data-i18n="col_dl">Download</span><span class="sort-arrow"></span></div>
+  <div class="num" data-sort="uploaded"><span data-i18n="col_uploaded">Uploaded</span><span class="sort-arrow"></span></div>
+  <div class="num" data-sort="ratio"><span data-i18n="col_ratio">Ratio</span><span class="sort-arrow"></span></div>
+  <div class="num" data-sort="peers"><span data-i18n="col_peers">Peers</span><span class="sort-arrow"></span></div>
+</div>
+
+<div id="viewport">
+  <div id="spacer">
+    <div id="rows"></div>
+  </div>
+</div>
+
+<footer>
+  <span id="foot-info">—</span>
+  <span class="foot-render">Render: <span id="render-ms">0.0</span> ms (virtualized DOM)</span>
+</footer>
+
+<!-- Add Torrent Modal -->
+<div class="modal-backdrop" id="add-modal">
+  <div class="modal">
+    <h3 data-i18n="add_modal_title">Add Torrent / Magnet</h3>
+    <textarea id="magnet-input" data-i18n-placeholder="magnet_ph" placeholder=""></textarea>
+    <label class="drop-zone" id="modal-drop-zone">
+      <div data-i18n-html="drop_zone_text"></div>
+      <div class="drop-zone-files" id="modal-files-label"></div>
+      <input type="file" id="torrent-file" accept=".torrent" multiple>
+    </label>
+    <div class="modal-actions">
+      <button type="button" class="btn" data-close-modal="add-modal" data-i18n="cancel">Cancel</button>
+      <button type="button" class="btn btn-primary" id="btn-submit-torrents" data-i18n="add_submit">Add</button>
+    </div>
+  </div>
+</div>
+
+<!-- Files Modal -->
+<div class="modal-backdrop" id="files-modal">
+  <div class="modal modal-files">
+    <div class="files-modal-header">
+      <button type="button" class="fav-btn modal-fav-btn" id="files-modal-fav" data-i18n-title="fav_add">☆</button>
+      <h3 id="files-modal-title" data-i18n="files_modal_title">Torrent Files</h3>
+    </div>
+    <div class="files-summary">
+      <span id="files-modal-meta">—</span>
+      <div class="files-actions">
+        <button type="button" class="btn btn-preview" id="btn-preview-first" style="display:none;" data-i18n-title="preview">
+          <span id="btn-preview-first-ico"></span>
+          <span id="btn-preview-first-count">1</span>
+        </button>
+        <button type="button" class="btn btn-icon" id="btn-copy-path" data-i18n-title="copy_path" data-icon="copy" data-icon-cls="ico ico-sm"></button>
+        <a class="btn btn-primary" id="btn-download-all" href="#" download>
+          <span data-icon="download" data-icon-cls="ico ico-sm"></span>
+          <span id="btn-download-all-label"></span>
+        </a>
+        <button type="button" class="btn btn-icon btn-danger" id="btn-files-delete" data-i18n-title="delete_torrent" data-icon="trash" data-icon-cls="ico ico-sm"></button>
+      </div>
+    </div>
+    <div class="files-list" id="files-list"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn" data-close-modal="files-modal" data-i18n="close">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Inline Media Viewer Modal -->
+<div class="modal-backdrop" id="media-modal">
+  <div class="media-dialog">
+    <div class="media-header">
+      <div class="media-title-wrap">
+        <button type="button" class="fav-btn modal-fav-btn" id="media-modal-fav" data-i18n-title="fav_add">☆</button>
+        <span class="media-counter" id="media-counter">1 / 1</span>
+        <span class="media-title" id="media-title">—</span>
+      </div>
+      <div class="files-actions">
+        <a class="btn btn-icon-xs" id="media-dl-link" href="#" download data-i18n-title="download" data-icon="download" data-icon-cls="ico ico-sm"></a>
+        <button type="button" class="btn btn-icon-xs btn-danger" id="media-delete-btn" data-i18n-title="delete_torrent" data-icon="trash" data-icon-cls="ico ico-sm"></button>
+        <button type="button" class="btn btn-icon-xs" data-close-modal="media-modal" data-i18n-title="close" data-icon="close" data-icon-cls="ico ico-sm"></button>
+      </div>
+    </div>
+    <div class="media-stage">
+      <video id="media-video" controls playsinline preload="metadata"></video>
+      <img id="media-img" alt="">
+      <audio id="media-audio" controls preload="metadata"></audio>
+      <div class="media-error" id="media-error"></div>
+    </div>
+    <div class="media-footer">
+      <div class="media-nav">
+        <button type="button" class="btn btn-icon" id="btn-media-prev" data-i18n-title="prev" data-icon="chevLeft"></button>
+        <button type="button" class="btn btn-icon" id="btn-media-next" data-i18n-title="next" data-icon="chevRight"></button>
+      </div>
+      <span class="media-hint" id="media-hint" data-i18n="media_hint"></span>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal-backdrop" id="delete-modal">
+  <div class="modal">
+    <h3 data-i18n="delete_modal_title">Delete torrents?</h3>
+    <div id="delete-modal-text" style="font-size:12.5px;color:var(--text);"></div>
+    <label class="check-item" style="margin-top:4px;">
+      <input type="checkbox" id="delete-files-cb">
+      <span data-i18n="delete_files_cb"></span>
+    </label>
+    <div id="delete-files-warn" class="settings-hint" style="display:none;color:var(--danger);" data-i18n="delete_files_warn"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn" data-close-modal="delete-modal" data-i18n="cancel">Cancel</button>
+      <button type="button" class="btn btn-danger" id="btn-confirm-delete" data-i18n="delete">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- Settings Modal -->
+<div class="modal-backdrop" id="settings-modal">
+  <div class="modal modal-wide">
+    <h3 data-i18n="settings_modal_title">Daemon Settings</h3>
+
+    <div class="settings-tabs" id="settings-tabs" role="tablist">
+      <button type="button" class="settings-tab active" data-settings-tab="downloads" data-i18n="stab_downloads">Downloads</button>
+      <button type="button" class="settings-tab" data-settings-tab="network" data-i18n="stab_network">Network</button>
+      <button type="button" class="settings-tab" data-settings-tab="trackers" data-i18n="stab_trackers">Trackers</button>
+      <button type="button" class="settings-tab" data-settings-tab="system" data-i18n="stab_system">System</button>
+      <button type="button" class="settings-tab" data-settings-tab="api" data-i18n="stab_api">API</button>
+    </div>
+
+    <div class="settings-panes">
+      <div class="settings-pane active" data-settings-pane="downloads">
+        <div class="settings-section">
+          <div class="settings-section-title" data-i18n="sec_adding"></div>
+          <div class="settings-row">
+            <label for="set-add-mode" data-i18n="lbl_add_mode"></label>
+            <select id="set-add-mode">
+              <option value="start" data-i18n="opt_add_start"></option>
+              <option value="paused" data-i18n="opt_add_paused"></option>
+            </select>
+          </div>
+          <div class="settings-hint" data-i18n="hint_add_mode"></div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-section-title" data-i18n="sec_sq"></div>
+          <label class="check-item">
+            <input type="checkbox" id="set-sq-enabled" checked>
+            <span data-i18n="lbl_sq_enabled"></span>
+          </label>
+          <div class="settings-row">
+            <label for="set-sq-strategy" data-i18n="lbl_sq_strategy"></label>
+            <select id="set-sq-strategy">
+              <option value="balanced" data-i18n="opt_sq_balanced"></option>
+              <option value="srpt" data-i18n="opt_sq_srpt"></option>
+              <option value="fifo_fav" data-i18n="opt_sq_fifo"></option>
+            </select>
+          </div>
+          <div class="client-fields-grid">
+            <div class="field-row">
+              <label for="set-sq-min" data-i18n="lbl_sq_min"></label>
+              <input type="number" id="set-sq-min" value="3" min="1" max="50" style="font-family:var(--mono);">
+            </div>
+            <div class="field-row">
+              <label for="set-sq-max" data-i18n="lbl_sq_max"></label>
+              <input type="number" id="set-sq-max" value="8" min="1" max="100" style="font-family:var(--mono);">
+            </div>
+            <div class="field-row">
+              <label for="set-sq-slow" data-i18n="lbl_sq_slow"></label>
+              <input type="number" id="set-sq-slow" value="150" min="0" max="102400" style="font-family:var(--mono);">
+            </div>
+            <div class="field-row">
+              <label for="set-sq-target" data-i18n="lbl_sq_target"></label>
+              <input type="number" id="set-sq-target" value="0" min="0" max="2000" style="font-family:var(--mono);">
+            </div>
+          </div>
+          <div class="settings-row" style="gap:8px;">
+            <div class="settings-hint" id="set-sq-status" data-i18n="hint_sq_default"></div>
+            <button type="button" class="btn btn-xs" id="btn-reset-sq-peak" data-i18n="reset_peak" data-i18n-title="reset_peak_title"></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-pane" data-settings-pane="network">
+        <div class="settings-section">
+          <div class="settings-section-title" data-i18n="sec_network"></div>
+          <div class="settings-row">
+            <label for="set-bt-port">Peer listening port (TCP + UDP)</label>
+            <div class="port-controls">
+              <input type="number" id="set-bt-port" min="1024" max="65535" value="51413">
+              <button type="button" class="btn" id="btn-port-check" data-i18n="check_port"></button>
+            </div>
+          </div>
+          <div class="port-status-box">
+            <span>IPv4: <span id="ps-v4" class="ps-checking">—</span></span>
+            <span>IPv6: <span id="ps-v6" class="ps-checking">—</span></span>
+          </div>
+          <div class="settings-row">
+            <label for="set-encryption">Encryption mode</label>
+            <select id="set-encryption">
+              <option value="prefer">Prefer encryption</option>
+              <option value="allow">Allow encryption</option>
+              <option value="require">Require encryption</option>
+              <option value="disabled">Disabled (plaintext)</option>
+            </select>
+          </div>
+          <div class="check-grid">
+            <label class="check-item"><input type="checkbox" id="set-utp" checked> Enable uTP (UDP)</label>
+            <label class="check-item"><input type="checkbox" id="set-pex" checked> Use PEX (Peer Exchange)</label>
+            <label class="check-item"><input type="checkbox" id="set-dht" checked> Use DHT</label>
+            <label class="check-item"><input type="checkbox" id="set-lsd"> Use LPD / LSD (LAN)</label>
+            <label class="check-item"><input type="checkbox" id="set-upnp"> UPnP / NAT-PMP</label>
+          </div>
+          <div class="settings-hint" data-i18n="hint_network"></div>
+        </div>
+      </div>
+
+      <div class="settings-pane" data-settings-pane="trackers">
+        <div class="settings-section">
+          <div class="settings-section-title" data-i18n="sec_mimicry"></div>
+          <div class="settings-row">
+            <label for="set-client-profile" data-i18n="lbl_client_profile"></label>
+            <select id="set-client-profile">
+              <option value="qbittorrent-5.0.4">qBittorrent 5.0.4 (-qB5040-)</option>
+              <option value="qbittorrent-4.6.7">qBittorrent 4.6.7 (-qB4670-)</option>
+              <option value="deluge-2.1.1">Deluge 2.1.1 (-DE211s-)</option>
+              <option value="rtorrent-0.9.8">rTorrent 0.9.8 (-lt0D80-)</option>
+              <option value="utorrent-2.2.1">uTorrent 2.2.1 (-UT2210-)</option>
+              <option value="ktorrent-24.08">KTorrent 24.08 (-KT2408-)</option>
+              <option value="transmission-4.0.6">Transmission 4.0.6 (-TR4060-)</option>
+              <option value="lt-seed">LT-Seed Native (-LT2130-)</option>
+              <option value="custom">Custom...</option>
+            </select>
+          </div>
+          <div class="client-fields-grid">
+            <div class="field-row">
+              <label for="set-fp" data-i18n="lbl_fp"></label>
+              <input type="text" id="set-fp" maxlength="20" readonly>
+            </div>
+            <div class="field-row">
+              <label for="set-hv">BEP 10 Handshake ("v")</label>
+              <input type="text" id="set-hv" maxlength="128" readonly>
+            </div>
+            <div class="field-row full">
+              <label for="set-ua">HTTP Tracker User-Agent</label>
+              <input type="text" id="set-ua" maxlength="128" readonly>
+            </div>
+          </div>
+          <div class="settings-hint" id="set-restart-hint" style="display:none;color:var(--warn);" data-i18n="hint_restart"></div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-section-title">Tracker Upload Multiplier</div>
+          <div class="settings-row">
+            <label for="set-upload-mult" data-i18n="lbl_upload_mult"></label>
+            <input type="number" id="set-upload-mult" value="1.0" step="0.1" min="0.1" max="100" style="width:96px;text-align:right;font-family:var(--mono);">
+          </div>
+          <div class="settings-hint" data-i18n="hint_upload_mult"></div>
+        </div>
+      </div>
+
+      <div class="settings-pane" data-settings-pane="system">
+        <div class="settings-section">
+          <div class="settings-section-title" data-i18n="sec_cache"></div>
+          <div class="settings-row">
+            <label for="set-idle-cache-min" data-i18n="lbl_idle_cache"></label>
+            <div class="port-controls">
+              <input type="number" id="set-idle-cache-min" value="15" min="0" max="1440" style="width:84px;text-align:right;font-family:var(--mono);">
+              <button type="button" class="btn" id="btn-evict-cache" data-i18n="evict_now"></button>
+            </div>
+          </div>
+          <div class="settings-hint" id="set-cache-hint" data-i18n="hint_cache"></div>
+        </div>
+      </div>
+
+      <div class="settings-pane" data-settings-pane="api">
+        <div class="settings-section">
+          <div class="settings-section-title" data-i18n="sec_api_create"></div>
+          <div class="api-key-create">
+            <input type="text" id="api-key-name" maxlength="64" data-i18n-ph="api_key_name_ph">
+            <select id="api-key-scope">
+              <option value="full" data-i18n="api_scope_full"></option>
+              <option value="read" data-i18n="api_scope_read"></option>
+            </select>
+            <button type="button" class="btn btn-primary" id="btn-create-api-key" data-i18n="api_key_generate"></button>
+          </div>
+          <div class="settings-hint" data-i18n="hint_api_create"></div>
+
+          <div class="api-key-reveal" id="api-key-reveal">
+            <div class="api-key-reveal-warn" data-i18n="api_key_once_warn"></div>
+            <div class="api-copy-row">
+              <input type="text" id="api-key-secret" readonly>
+              <button type="button" class="btn btn-xs" id="btn-copy-api-key" data-i18n="api_copy"></button>
+            </div>
+            <div class="api-copy-row">
+              <input type="text" id="api-key-curl" readonly>
+              <button type="button" class="btn btn-xs" id="btn-copy-api-curl">curl</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-section-title" data-i18n="sec_api_keys"></div>
+          <div class="api-keys-list" id="api-keys-list"></div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-section-title" data-i18n="sec_api_docs"></div>
+          <div class="settings-hint" data-i18n="hint_api_auth"></div>
+          <div class="api-docs-list">
+            <div><code>GET /api/torrents</code> <span data-i18n="api_doc_list"></span></div>
+            <div><code>GET /api/torrents/:id</code> <span data-i18n="api_doc_one"></span></div>
+            <div><code>GET /api/stats</code> <span data-i18n="api_doc_stats"></span></div>
+            <div><code>POST /api/torrents/add</code> <span data-i18n="api_doc_add"></span></div>
+            <div><code>POST /api/torrents/action</code> <span data-i18n="api_doc_action"></span></div>
+            <div><code>POST /api/torrents/:id/pause|resume</code> <span data-i18n="api_doc_toggle"></span></div>
+            <div><code>DELETE /api/torrents/:id</code> <span data-i18n="api_doc_delete"></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button type="button" class="btn" data-close-modal="settings-modal" data-i18n="close">Close</button>
+      <button type="button" class="btn btn-primary" id="btn-save-settings" data-i18n="save">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Drag Overlay & Toast -->
+<div class="drop-overlay" id="drop-overlay">
+  <div class="drop-overlay-title" data-i18n="drop_title"></div>
+  <div class="drop-overlay-sub" data-i18n="drop_sub"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<!-- Login Screen -->
+<div class="login-backdrop" id="login-screen">
+  <form class="login-card" id="login-form">
+    <h2>
+      <svg width="26" height="26" viewBox="0 0 64 64" fill="none" aria-hidden="true" style="flex-shrink:0;">
+        <circle cx="32" cy="32" r="27" fill="#0c192c" stroke="#38bdf8" stroke-width="2.8"/>
+        <path d="M10 42C16 20 34 14 44 22C50 27 48 36 40 36C35 36 33 32 36 29C31 28 27 33 29 40C31 46 42 48 54 42C49 52 39 58 29 57C19 56 12 50 10 42Z" fill="#38bdf8"/>
+        <path d="M17 34C22 21 35 17 42 23" stroke="#f8fafc" stroke-width="3.6" stroke-linecap="round"/>
+        <circle cx="48" cy="18" r="3" fill="#fde047"/>
+      </svg>
+      <span>LT-SEED</span> <span class="badge">Auth</span>
+    </h2>
+    <div class="field-row">
+      <label for="login-user" data-i18n="login_user"></label>
+      <input type="text" id="login-user" autocomplete="username" value="admin" required>
+    </div>
+    <div class="field-row">
+      <label for="login-pass" data-i18n="login_pass"></label>
+      <input type="password" id="login-pass" autocomplete="current-password" required>
+    </div>
+    <div class="login-err" id="login-err"></div>
+    <button type="submit" class="btn btn-primary" id="login-btn" data-i18n="login_btn"></button>
+  </form>
+</div>
+
+<script>
+(() => {
+  'use strict';
+/* __UI_LOCALES__ */
+/* __UI_SCRIPTS__ */
+})();
+</script>
+</body>
+</html>

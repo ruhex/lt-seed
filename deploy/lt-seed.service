@@ -1,0 +1,40 @@
+[Unit]
+Description=LT-Seed High-Performance BitTorrent Seeding Daemon
+After=network-online.target local-fs.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ltseed
+Group=ltseed
+# Put LT_SEED_USER and LT_SEED_PASSWORD_HASH (from `lt-seed --hash-password`) here:
+EnvironmentFile=-/etc/lt-seed.env
+ExecStart=/usr/local/bin/lt-seed \
+  --listen 0.0.0.0 \
+  --port 8080 \
+  --bt-port 51413 \
+  --save-path /mnt/torrents \
+  --state-dir /var/lib/lt-seed \
+  --client-profile qbittorrent-5.0.4 \
+  --session-ttl 2592000 \
+  --session-rotate 3600 \
+  --resume-interval 600
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=60
+
+# High FD limit for 1,000-10,000+ torrents and peer sockets
+LimitNOFILE=1048576
+
+# Keep logs in journald/tmpfs rather than hammering SSD
+StandardOutput=journal
+StandardError=journal
+
+# Basic hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/mnt/torrents /var/lib/lt-seed
+
+[Install]
+WantedBy=multi-user.target

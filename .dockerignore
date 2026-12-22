@@ -1,0 +1,8 @@
+build/
+data/
+downloads/
+state/
+.git/
+.cache/
+compile_commands.json
+architecture.html

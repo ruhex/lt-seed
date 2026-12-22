@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LT-Seed — External REST &amp; WebSocket API Documentation</title>
+<style>
+  :root {
+    --bg: #0b0f14;
+    --surface: #121821;
+    --surface-2: #18212e;
+    --border: #253041;
+    --text: #e6edf3;
+    --muted: #8b98a9;
+    --blue: #38bdf8;
+    --green: #2ecc71;
+    --amber: #f59e0b;
+    --red: #f87171;
+    --purple: #a78bfa;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14.5px;
+    line-height: 1.6;
+  }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 268px minmax(0, 1fr);
+    min-height: 100vh;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 20px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .brand-title { font-weight: 700; font-size: 16px; letter-spacing: 0.2px; }
+  .brand-sub { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+  .nav-group-title {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: var(--muted);
+    margin: 6px 8px 6px;
+  }
+  .nav-link {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 13px;
+    transition: background 0.14s;
+  }
+  .nav-link:hover { background: var(--surface-2); text-decoration: none; }
+  .nav-link .m-dot {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    width: 34px;
+    text-align: center;
+    border-radius: 4px;
+    padding: 1px 0;
+    flex-shrink: 0;
+  }
+
+  /* Main content */
+  main {
+    max-width: 980px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 32px 36px 80px;
+  }
+  h1 { font-size: 28px; margin: 0 0 8px; letter-spacing: -0.3px; }
+  h2 {
+    font-size: 20px;
+    margin: 40px 0 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  h3 { font-size: 15.5px; margin: 22px 0 10px; }
+  p { margin: 0 0 12px; color: #cbd5e1; }
+
+  .lead { font-size: 15.5px; color: var(--muted); margin-bottom: 22px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+  .pill {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  .pill b { color: var(--blue); }
+
+  /* Interactive snippet config */
+  .playground {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin: 18px 0 28px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .pg-field label {
+    display: block;
+    font-size: 11.5px;
+    font-family: var(--mono);
+    color: var(--muted);
+    margin-bottom: 5px;
+  }
+  .pg-field input {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12.5px;
+  }
+  .pg-field input:focus { outline: none; border-color: var(--blue); }
+
+  /* Cards & Callouts */
+  .callout {
+    border-radius: 8px;
+    padding: 12px 15px;
+    margin: 14px 0;
+    font-size: 13.5px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .callout.info { border-left: 3px solid var(--blue); }
+  .callout.sec { border-left: 3px solid var(--green); }
+
+  /* Endpoint blocks */
+  .endpoint {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin: 18px 0;
+    overflow: hidden;
+  }
+  .ep-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 12px 16px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+  }
+  .ep-path {
+    font-family: var(--mono);
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text);
+    word-break: break-all;
+  }
+  .ep-scope {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    text-transform: uppercase;
+  }
+  .sc-public { background: rgba(148,163,184,0.16); color: #cbd5e1; }
+  .sc-read { background: rgba(56,189,248,0.15); color: var(--blue); }
+  .sc-full { background: rgba(46,204,113,0.15); color: var(--green); }
+  .sc-ui { background: rgba(245,158,11,0.16); color: var(--amber); }
+
+  .method {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 5px;
+    letter-spacing: 0.3px;
+  }
+  .m-get { background: rgba(56,189,248,0.16); color: var(--blue); }
+  .m-post { background: rgba(46,204,113,0.16); color: var(--green); }
+  .m-del { background: rgba(248,113,113,0.18); color: var(--red); }
+  .m-ws { background: rgba(167,139,250,0.18); color: var(--purple); }
+
+  .ep-body { padding: 14px 16px; }
+  .ep-desc { margin-bottom: 12px; color: #cbd5e1; }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10px 0 14px;
+    font-size: 13px;
+  }
+  th, td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+  code {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    background: rgba(148,163,184,0.12);
+    padding: 1px 5px;
+    border-radius: 4px;
+    color: #f1f5f9;
+  }
+
+  /* Code blocks with copy */
+  .code-wrap {
+    position: relative;
+    margin: 10px 0;
+  }
+  pre {
+    margin: 0;
+    padding: 12px 14px;
+    padding-right: 76px;
+    border-radius: 8px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: 12.2px;
+    line-height: 1.5;
+    color: #dbeafe;
+  }
+  .copy-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 4px 9px;
+    font-size: 11px;
+    font-family: var(--mono);
+    cursor: pointer;
+  }
+  .copy-btn:hover { border-color: var(--blue); color: var(--blue); }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .card h4 { margin: 0 0 6px; font-size: 14px; color: var(--text); }
+  .card p { margin: 0; font-size: 13px; color: var(--muted); }
+
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    .sidebar { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+    main { padding: 22px 16px 60px; }
+    .playground, .grid-2 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <svg width="28" height="28" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <circle cx="32" cy="32" r="27" fill="#0c192c" stroke="#38bdf8" stroke-width="2.8"/>
+        <path d="M10 42C16 20 34 14 44 22C50 27 48 36 40 36C35 36 33 32 36 29C31 28 27 33 29 40C31 46 42 48 54 42C49 52 39 58 29 57C19 56 12 50 10 42Z" fill="#38bdf8"/>
+        <path d="M17 34C22 21 35 17 42 23" stroke="#f8fafc" stroke-width="3.6" stroke-linecap="round"/>
+        <circle cx="48" cy="18" r="3" fill="#fde047"/>
+      </svg>
+      <div>
+        <div class="brand-title">LT-Seed API</div>
+        <div class="brand-sub">v0.1.0 • REST + WS</div>
+      </div>
+    </div>
+
+    <nav>
+      <div class="nav-group-title">Basics</div>
+      <a class="nav-link" href="#overview">Overview</a>
+      <a class="nav-link" href="#auth">Authentication &amp; Scopes</a>
+      <a class="nav-link" href="#errors">HTTP Status Codes</a>
+
+      <div class="nav-group-title">Monitoring</div>
+      <a class="nav-link" href="#ep-health"><span class="m-dot m-get">GET</span>/api/health</a>
+      <a class="nav-link" href="#ep-stats"><span class="m-dot m-get">GET</span>/api/stats</a>
+      <a class="nav-link" href="#ep-ws"><span class="m-dot m-ws">WS</span>/ws</a>
+
+      <div class="nav-group-title">Torrents</div>
+      <a class="nav-link" href="#ep-list"><span class="m-dot m-get">GET</span>/api/torrents</a>
+      <a class="nav-link" href="#ep-one"><span class="m-dot m-get">GET</span>/api/torrents/:id</a>
+      <a class="nav-link" href="#ep-add"><span class="m-dot m-post">POST</span>/api/torrents/add</a>
+      <a class="nav-link" href="#ep-action"><span class="m-dot m-post">POST</span>/api/torrents/action</a>
+      <a class="nav-link" href="#ep-toggle"><span class="m-dot m-post">POST</span>/:id/pause | resume</a>
+      <a class="nav-link" href="#ep-delete"><span class="m-dot m-del">DEL</span>/api/torrents/:id</a>
+      <a class="nav-link" href="#ep-fav"><span class="m-dot m-post">POST</span>/api/torrents/favorite</a>
+
+      <div class="nav-group-title">Files &amp; Streaming</div>
+      <a class="nav-link" href="#ep-files"><span class="m-dot m-get">GET</span>/:id/files</a>
+      <a class="nav-link" href="#ep-file-dl"><span class="m-dot m-get">GET</span>/:id/files/:idx</a>
+      <a class="nav-link" href="#ep-tar"><span class="m-dot m-get">GET</span>/:id/archive.tar</a>
+
+      <div class="nav-group-title">Daemon &amp; Keys</div>
+      <a class="nav-link" href="#ep-settings"><span class="m-dot m-get">GET</span>/api/settings</a>
+      <a class="nav-link" href="#ep-cache"><span class="m-dot m-post">POST</span>/api/cache/evict</a>
+      <a class="nav-link" href="#ep-keys"><span class="m-dot m-post">UI</span>/api/keys</a>
+
+      <div class="nav-group-title">Integrations</div>
+      <a class="nav-link" href="#recipes">Examples (Python, Smart Delete)</a>
+    </nav>
+  </aside>
+
+  <main>
+    <section id="overview">
+      <h1>LT-Seed External API Documentation</h1>
+      <p class="lead">Complete reference for the external HTTP REST and WebSocket API of the <strong>LT-Seed</strong> BitTorrent daemon (libtorrent 2.1.3 + Boost.Beast) with API-key authentication.</p>
+
+      <div class="pills">
+        <span class="pill">Format: <b>JSON (UTF-8)</b></span>
+        <span class="pill">Auth: <b>Bearer / X-API-Key</b></span>
+        <span class="pill">Key storage: <b>SHA-256 (0600)</b></span>
+        <span class="pill">Scopes: <b>full | read</b></span>
+      </div>
+
+      <div class="playground">
+        <div class="pg-field">
+          <label for="pg-url">Base URL (injected into all examples below)</label>
+          <input id="pg-url" type="text" value="http://localhost:8080">
+        </div>
+        <div class="pg-field">
+          <label for="pg-key">Your API Key (kept strictly local in your browser)</label>
+          <input id="pg-key" type="text" value="lts_YOUR_API_KEY_HERE">
+        </div>
+      </div>
+    </section>
+
+    <section id="auth">
+      <h2>Authentication &amp; Security Model</h2>
+      <p>API keys are generated in the Web UI: <strong>Settings (⚙) → API tab → Generate</strong>. Keys use the format <code>lts_&lt;64 hex&gt;</code> (256 bits of cryptographic entropy) and are shown only once at creation time.</p>
+
+      <div class="grid-2">
+        <div class="card">
+          <h4>Sending Your Key</h4>
+          <p><code>Authorization: Bearer lts_...</code> (recommended)<br>or <code>X-API-Key: lts_...</code>.<br>Supported on all HTTP endpoints and WebSocket <code>/ws</code>.</p>
+        </div>
+        <div class="card">
+          <h4>Access Scopes</h4>
+          <p><code>read</code> — read-only (<code>GET</code>/<code>HEAD</code>/<code>WS</code>). All <code>POST</code>/<code>DELETE</code> requests return <code>403</code>.<br><code>full</code> — full access to torrents and runtime settings.</p>
+        </div>
+      </div>
+
+      <div class="callout sec">
+        <strong>Security &amp; isolation:</strong> only the <code>SHA-256</code> hash is persisted in <code>state/api_keys.json</code> (mode <code>0600</code>). Key management endpoints (<code>/api/keys</code>) are restricted <strong>exclusively</strong> to Web UI cookie sessions (API keys cannot create or revoke keys). When an invalid API key header is sent, the server fails closed with <code>401</code> without falling back to a cookie session.
+      </div>
+    </section>
+
+    <section id="errors">
+      <h2>HTTP Status Codes</h2>
+      <table>
+        <thead><tr><th>Code</th><th>Meaning</th><th>When Returned</th></tr></thead>
+        <tbody>
+          <tr><td><code>200 OK</code></td><td>Success</td><td>Standard read or action response</td></tr>
+          <tr><td><code>201 Created</code></td><td>Created</td><td>API key successfully created</td></tr>
+          <tr><td><code>206 Partial Content</code></td><td>Partial range</td><td>Streaming or resuming a file with a <code>Range</code> header</td></tr>
+          <tr><td><code>400 Bad Request</code></td><td>Invalid input</td><td>Malformed JSON, invalid filter, or out-of-range parameter</td></tr>
+          <tr><td><code>401 Unauthorized</code></td><td>Unauthorized</td><td>Missing, invalid, or revoked API key / session</td></tr>
+          <tr><td><code>403 Forbidden</code></td><td>Forbidden</td><td>Write attempt with a <code>read</code> key or calling <code>/api/keys</code> with an API key</td></tr>
+          <tr><td><code>404 Not Found</code></td><td>Not found</td><td>Torrent, file, or API key ID does not exist</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <h2>Monitoring &amp; Telemetry</h2>
+
+    <div class="endpoint" id="ep-health">
+      <div class="ep-head">
+        <span class="method m-get">GET</span>
+        <span class="ep-path">/api/health</span>
+        <span class="ep-scope sc-public">public</span>
+      </div>
+      <div class="ep-body">
+        <div class="ep-desc">Lightweight unauthenticated health check suitable for Docker <code>HEALTHCHECK</code> and uptime monitors.</div>
+        <div class="code-wrap"><button class="copy-btn">Copy</button><pre data-tpl='curl -s "{{BASE}}/api/health"'></pre></div>
+        <pre>{"ok": true}</pre>
+      </div>
+    </div>
+
+    <div class="endpoint" id="ep-stats">
+      <div class="ep-head">
+        <span class="method m-get">GET</span>
+        <span class="ep-path">/api/stats</span>
+        <span class="ep-scope sc-read">read | full</span>
+      </div>
+      <div class="ep-body">
+        <div class="ep-desc">Returns live daemon telemetry (transfer rates, peers, RAM, Page Cache, Smart Queue state) and aggregated torrent counts by status. Alias: <code>GET /api/telemetry</code>.</div>
+        <div class="code-wrap"><button class="copy-btn">Copy</button><pre data-tpl='curl -s -H "Authorization: Bearer {{KEY}}" "{{BASE}}/api/stats"'></pre></div>
+        <pre>{
+  "counts": {
+    "total": 420, "seeding": 380, "downloading": 4,
+    "paused": 36, "queued": 0, "checking": 0,
+    "favorites": 24, "totalSize": 4820410957824
+  },
+  "telemetry": {
+    "upRate": 28410240, "dlRate": 12582912, "peers": 68,
+    "processRssBytes": 98566144, "pageCacheBytes": 19327352832,
+    "ramTotalBytes": 34359738368, "uploadMultiplier": 1.0,
+    "blockTrackerStats": false, "smartQueueEnabled": true
+  }
+}</pre>
+      </div>
+    </div>
+
+    <div class="endpoint" id="ep-ws">
+      <div class="ep-head">
+        <span class="method m-ws">WS</span>
+        <span class="ep-path">/ws</span>
+        <span class="ep-scope sc-read">read | full</span>
+      </div>
+      <div class="ep-body">
+        <div class="ep-desc">Real-time update stream (1 Hz). On connect, the server pushes a full <code>{"type":"snapshot","torrents":[...],"telemetry":{...}}</code> frame, followed by compact deltas: <code>{"type":"delta","updated":[...],"removed":[...],"telemetry":{...}}</code>. Accepts <code>Authorization: Bearer</code> and <code>X-API-Key</code> during the WebSocket upgrade handshake.</div>
+      </div>
+    </div>
+
+    <h2>Torrent Management</h2>
+
+    <div class="endpoint" id="ep-list">
+      <div class="ep-head">
+        <span class="method m-get">GET</span>
+        <span class="ep-path">/api/torrents</span>
+        <span class="ep-scope sc-read">read | full</span>
+      </div>
+      <div class="ep-body">
+        <div class="ep-desc">Lists all torrents with optional server-side query filters.</div>
+        <table>
+          <thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>status</code></td><td>string</td><td>Filter by status: <code>seeding</code>, <code>downloading</code>, <code>paused</code>, <code>queued</code>, <code>checking</code></td></tr>
+            <tr><td><code>q</code></td><td>string</td><td>Case-insensitive substring match against <code>name</code> and <code>trackerHost</code></td></tr>
+            <tr><td><code>favorite</code></td><td>bool</td><td><code>true</code> / <code>1</code> or <code>false</code> / <code>0</code></td></tr>
+            <tr><td><code>min_ratio</code></td><td>float</td><td>Minimum <code>ratio</code> value (inclusive)</td></tr>
+            <tr><td><code>max_ratio</code></td><td>float</td><td>Maximum <code>ratio</code> value (inclusive)</td></tr>
+          </tbody>
+        </table>
+        <div class="code-wrap"><button class="copy-btn">Copy</button><pre data-tpl='curl -s -H "X-API-Key: {{KEY}}" "{{BASE}}/api/torrents?status=seeding&amp;max_ratio=0.99"'></pre></div>
+        <pre>{
+  "total": 420,
+  "filtered": 2,
+  "torrents": [
+    {
+      "id": "0123456789abcdef0123456789abcdef01234567",
+      "name": "Example.Movie.1080p.mp4",
+      "status": "seeding", "progress": 1.0,
+      "size": 933541776, "uploaded": 412000000, "ratio": 0.44,
+      "upRate": 0, "dlRate": 0, "peers": 2,
+      "favorite": false, "addedAt": 1735689600,
+      "trackerHost": "example.org", "postUrl": "https://example.org/topic/12345"
+    }
+  ],
+  "telemetry": { ... }
+}</pre>
+      </div>
+    </div>
+
+    <div class="endpoint" id="ep-one">
+      <div class="ep-head">
+        <span class="method m-get">GET</span>
+        <span class="ep-path">/api/torrents/:id</span>
+        <span class="ep-scope sc-read">read | full</span>
+      </div>
+      <div class="ep-body">
+        <div class="ep-desc">Returns the JSON record for a single torrent by its 40-character hex <code>info_hash</code> (<code>404</code> if not found).</div>
+        <div class="code-wrap"><button class="copy-btn">Copy</button><pre data-tpl='curl -s -H "Authorization: Bearer {{KEY}}" "{{BASE}}/api/torrents/&lt;INFO_HASH&gt;"'></pre></div>
+      </div>
+    </div>
+
+    <div class="endpoint" id="ep-add">
+      <div class="ep-head">
+        <span class="method m-post">POST</span>
+        <span class="ep-path">/api/torrents/add</span>
+        <span class="ep-scope sc-full">full</span>
+      </div>
+      <div class="ep-body">
+        <div class="ep-desc">Adds one or more magnet links (JSON) or a raw binary <code>.torrent</code> file (<code>Content-Type: application/x-bittorrent</code> or <code>application/octet-stream</code>).</div>
+        <div class="code-wrap"><button class="copy-btn">Copy</button><pre data-tpl='curl -s -X POST -H "Authorization: Bearer {{KEY}}" \
+  -H "Content-Type: application/json" \
+  -d '\''{"magnets":["magnet:?xt=urn:btih:..."]}'\'' \
+  "{{BASE}}/api/torrents/add"'></pre></div>
+        <div class="code-wrap"><button class="copy-btn">Copy</button><pre data-tpl='curl -s -X POST -H "Authorization: Bearer {{KEY}}" \
+  -H "Content-Type: application/x-bittorrent" \
+  --data-binary @movie.torrent \
+  "{{BASE}}/api/torrents/add"'></pre></div>
+      </div>
+    </div>
+
+    <div class="endpoint" id="ep-action">
+      <div class="ep-head">
+        <span class="method m-post">POST</span>
+        <span class="ep-path">/api/torrents/action</span>
+        <span class="ep-scope sc-full">full</span>
+      </div>
+      <div class="ep-body">
+        <div class="ep-desc">Runs a bulk action (<code>pause</code>, <code>resume</code>, or <code>delete</code>) across a list of torrent IDs.</div>
+        <div class="code-wrap"><button class="copy-btn">Copy</button><pre data-tpl='curl -s -X POST -H "Authorization: Bearer {{KEY}}" \
+  -H "Content-Type: application/json" \
+  -d '\''{"action":"pause","ids":["&lt;ID_1&gt;","&lt;ID_2&gt;"],"delete_files":false}'\'' \
+  "{{BASE}}/api/torrents/action"'></pre></div>
+        <pre>{"ok": true, "affected": 2}</pre>
+      </div>
+    </div>
+
+    <div class="endpoint" id="ep-toggle">
+      <div class="ep-head">
+        <span class="method m-post">POST</span>
+        <span class="ep-path">/api/torrents/:id/pause &nbsp;|&nbsp; /api/torrents/:id/resume</span>
+        <span class="ep-scope sc-full">full</span>
+      </div>
+      <div class="ep-body">
+        <div class="ep-desc">Convenient REST shortcuts to pause or resume a single torrent without a request body.</div>
+        <div class="code-wrap"><button class="copy-btn">Copy</button><pre data-tpl='curl -s -X POST -H "Authorization: Bearer {{KEY}}" "{{BASE}}/api/torrents/&lt;INFO_HASH&gt;/pause"'></pre></div>
+        <pre>{"ok": true, "id": "&lt;INFO_HASH&gt;", "action": "pause"}</pre>
+      </div>
+    </div>
+
+    <div class="endpoint" id="ep-delete">
+      <div class="ep-head">
+        <span class="method m-del">DELETE</span>
+        <span class="ep-path">/api/torrents/:id?delete_files=true|false</span>
+        <span class="ep-scope sc-full">full</span>
+      </div>
+      <div class="ep-body">
+        <div class="ep-desc">Removes a torrent by ID. When <code>delete_files=true</code> (or <code>1</code>), libtorrent also removes the associated files from disk.</div>
+        <div class="code-wrap"><button class="copy-btn">Copy</button><pre data-tpl='curl -s -X DELETE -H "Authorization: Bearer {{KEY}}" "{{BASE}}/api/torrents/&lt;INFO_HASH&gt;?delete_files=true"'></pre></div>
+        <pre>{"ok": true, "id": "&lt;INFO_HASH&gt;", "deleted_files": true}</pre>
+      </div>
+    </div>
+
+    <div class="endpoint" id="ep-fav">
+      <div class="ep-head">
+        <span class="method m-post">POST</span>
+        <span class="ep-path">/api/torrents/favorite</span>
+        <span class="ep-scope sc-full">full</span>
+      </div>
+      <div class="ep-body">
+        <div class="ep-desc">Sets or clears the favorite star (★) flag on a torrent.</div>
+        <div class="code-wrap"><button class="copy-btn">Copy</button><pre data-tpl='curl -s -X POST -H "Authorization: Bearer {{KEY}}" \
+  -H "Content-Type: application/json" \
+  -d '\''{"id":"&lt;INFO_HASH&gt;","favorite":true}'\'' \
+  "{{BASE}}/api/torrents/favorite"'></pre></div>
+      </div>
+    </div>
+
+    <h2>Files &amp; Streaming</h2>
+
+    <div class="endpoint" id="ep-files">
+      <div class="ep-head">
+        <span class="method m-get">GET</span>
+        <span class="ep-path">/api/torrents/:id/files</span>
+        <span class="ep-scope sc-read">read | full</span>
+      </div>
+      <div class="ep-body">
+        <div class="ep-desc">Returns the torrent's file list with relative <code>path</code>, total <code>size</code>, downloaded bytes <code>done</code>, and on-disk existence flag <code>exists</code>.</div>
+        <div class="code-wrap"><button class="copy-btn">Copy</button><pre data-tpl='curl -s -H "Authorization: Bearer {{KEY}}" "{{BASE}}/api/torrents/&lt;INFO_HASH&gt;/files"'></pre></div>
+        <pre>{
+  "id": "01234567...",
+  "name": "Season 1",
+  "save_path": "/downloads",
+  "files": [
+    {"index": 0, "path": "Season 1/ep01.mp4", "size": 1073741824, "done": 1073741824, "exists": true}
+  ]
+}</pre>
+      </div>
+    </div>
+
+    <div class="endpoint" id="ep-file-dl">
+      <div class="ep-head">
+        <span class="method m-get">GET / HEAD</span>
+        <span class="ep-path">/api/torrents/:id/files/:idx?inline=1</span>
+        <span class="ep-scope sc-read">read | full</span>
+      </div>
+      <div class="ep-body">
+        <div class="ep-desc">Serves a single file with full <code>HTTP 206 Partial Content</code> (byte-range seeking) and <code>ETag</code> support. Passing <code>inline=1</code> sets the media MIME type for inline browser playback.</div>
+      </div>
+    </div>
+
+    <div class="endpoint" id="ep-tar">
+      <div class="ep-head">
+        <span class="method m-get">GET / HEAD</span>
+        <span class="ep-path">/api/torrents/:id/archive.tar</span>
+        <span class="ep-scope sc-read">read | full</span>
+      </div>
+      <div class="ep-body">
+        <div class="ep-desc">Streams all downloaded files of a torrent as an uncompressed <code>PAX TAR</code> archive with a pre-calculated <code>Content-Length</code> and zero temporary files on disk.</div>
+      </div>
+    </div>
+
+    <h2>Daemon Settings, Cache &amp; Key Management</h2>
+
+    <div class="endpoint" id="ep-settings">
+      <div class="ep-head">
+        <span class="method m-get">GET / POST</span>
+        <span class="ep-path">/api/settings</span>
+        <span class="ep-scope sc-read">GET: read • POST: full</span>
+      </div>
+      <div class="ep-body">
+        <div class="ep-desc">Reads or partially updates runtime settings (<code>upload_multiplier</code>, <code>block_tracker_stats</code>, <code>add_torrents_paused</code>, <code>idle_cache_evict_min</code>, Smart Queue parameters, and network options). All updates are atomically persisted to <code>state/settings.json</code>.</div>
+        <div class="code-wrap"><button class="copy-btn">Copy</button><pre data-tpl='curl -s -X POST -H "Authorization: Bearer {{KEY}}" \
+  -H "Content-Type: application/json" \
+  -d '\''{"add_torrents_paused": true}'\'' \
+  "{{BASE}}/api/settings"'></pre></div>
+      </div>
+    </div>
+
+    <div class="endpoint" id="ep-cache">
+      <div class="ep-head">
+        <span class="method m-post">POST</span>
+        <span class="ep-path">/api/cache/evict</span>
+        <span class="ep-scope sc-full">full</span>
+      </div>
+      <div class="ep-body">
+        <div class="ep-desc">Manually triggers Linux Page Cache eviction (<code>POSIX_FADV_DONTNEED</code>) and closes idle <code>mmap</code> handles for inactive torrents with zero peers.</div>
+        <div class="code-wrap"><button class="copy-btn">Copy</button><pre data-tpl='curl -s -X POST -H "Authorization: Bearer {{KEY}}" "{{BASE}}/api/cache/evict"'></pre></div>
+      </div>
+    </div>
+
+    <div class="endpoint" id="ep-keys">
+      <div class="ep-head">
+        <span class="method m-post">GET / POST / DEL</span>
+        <span class="ep-path">/api/keys &nbsp;|&nbsp; /api/keys/:id</span>
+        <span class="ep-scope sc-ui">Web UI session only</span>
+      </div>
+      <div class="ep-body">
+        <div class="ep-desc">API key management is restricted to browser cookie sessions (<code>ltseed_sid</code>); requests authenticating with an API key receive <code>403</code>:<br>
+        • <code>GET /api/keys</code> — list key metadata (never exposes hashes or secrets)<br>
+        • <code>POST /api/keys</code> — <code>{"name":"Integration","scope":"full"}</code> → <code>201 Created</code> with one-time <code>key</code><br>
+        • <code>DELETE /api/keys/:id</code> — revoke a key immediately</div>
+      </div>
+    </div>
+
+    <section id="recipes">
+      <h2>Integration Examples</h2>
+
+      <h3>1. Smart File Deletion from an External Media Server</h3>
+      <div class="callout info">
+        An external media server can integrate with LT-Seed via an API key: before removing a video file, query <code>/api/torrents</code> → <code>/api/torrents/:id/files</code>.<br>
+        • If the torrent has <strong>only one file</strong> (or only one remaining file on disk) → call <code>DELETE /api/torrents/:id?delete_files=true</code>.<br>
+        • If removing <strong>one episode from a multi-file pack</strong> → call <code>POST /api/torrents/:id/pause</code>, then delete only the target file from disk.
+      </div>
+
+      <h3>2. Python: Pause All Seeding Torrents with Ratio &lt; 1</h3>
+      <div class="code-wrap"><button class="copy-btn">Copy</button><pre data-tpl='import requests
+
+BASE = "{{BASE}}"
+HEADERS = {"Authorization": "Bearer {{KEY}}"}
+
+torrents = requests.get(f"{BASE}/api/torrents", params={"status": "seeding", "max_ratio": 0.999}, headers=HEADERS).json()["torrents"]
+ids = [t["id"] for t in torrents]
+if ids:
+    res = requests.post(f"{BASE}/api/torrents/action", json={"action": "pause", "ids": ids}, headers=HEADERS)
+    print("Paused:", res.json())'></pre></div>
+    </section>
+  </main>
+</div>
+
+<script>
+(() => {
+  const urlInput = document.getElementById('pg-url');
+  const keyInput = document.getElementById('pg-key');
+  const pres = Array.from(document.querySelectorAll('pre[data-tpl]'));
+
+  function renderSnippets() {
+    const base = (urlInput.value.trim() || 'http://localhost:8080').replace(/\/+$/, '');
+    const key = keyInput.value.trim() || 'lts_YOUR_API_KEY_HERE';
+    for (const pre of pres) {
+      pre.textContent = pre.dataset.tpl.replaceAll('{{BASE}}', base).replaceAll('{{KEY}}', key);
+    }
+  }
+
+  urlInput.addEventListener('input', renderSnippets);
+  keyInput.addEventListener('input', renderSnippets);
+  renderSnippets();
+
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('.copy-btn');
+    if (!btn) return;
+    const pre = btn.parentElement.querySelector('pre');
+    if (!pre) return;
+    try {
+      await navigator.clipboard.writeText(pre.textContent);
+      const prev = btn.textContent;
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = prev; }, 1300);
+    } catch (_) {}
+  });
+})();
+</script>
+</body>
+</html>

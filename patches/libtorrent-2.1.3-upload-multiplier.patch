@@ -1,0 +1,201 @@
+diff --git a/include/libtorrent/aux_/session_impl.hpp b/include/libtorrent/aux_/session_impl.hpp
+index 6885cee..eeda05d 100644
+--- a/include/libtorrent/aux_/session_impl.hpp
++++ b/include/libtorrent/aux_/session_impl.hpp
+@@ -883,6 +883,7 @@ namespace aux {
+ 			void update_connections_limit();
+ 			void update_alert_mask();
+ 			void update_validate_https();
++			void update_tracker_stats_policy();
+ 
+ 			void trigger_auto_manage() override;
+ 
+@@ -1413,6 +1414,8 @@ namespace aux {
+ 
+ 			// is true if the session is paused
+ 			bool m_paused = false;
++			bool m_prev_block_tracker_stats = false;
++			int m_prev_upload_multiplier_permille = 1000;
+ 
+ 			// set to true the first time post_session_stats() is
+ 			// called and we post the headers alert
+diff --git a/include/libtorrent/aux_/torrent.hpp b/include/libtorrent/aux_/torrent.hpp
+index 65a6da9..09734b0 100644
+--- a/include/libtorrent/aux_/torrent.hpp
++++ b/include/libtorrent/aux_/torrent.hpp
+@@ -605,6 +605,7 @@ namespace libtorrent::aux {
+ 		void resume();
+ 
+ 		void set_session_paused(bool b);
++		void flush_tracker_stats_delta(bool was_blocked, int upload_multiplier_permille);
+ 		void set_paused(bool b, pause_flags_t flags = {});
+ 		void set_announce_to_dht(bool b) { m_announce_to_dht = b; }
+ 		void set_announce_to_trackers(bool b) { m_announce_to_trackers = b; }
+@@ -1973,6 +1974,15 @@ namespace libtorrent::aux {
+ 		// prevent us from sending it again to anyone
+ 		std::uint32_t m_complete_sent:1;
+ 
++		// delta-based tracker statistics state (upload multiplier + stats freeze)
++		std::int64_t m_stats_baseline_up = 0;
++		std::int64_t m_stats_baseline_down = 0;
++		std::int64_t m_reported_uploaded = 0;
++		std::int64_t m_reported_downloaded = 0;
++		// exact multiplier-scaled uploaded total in milli-bytes; announce values
++		// are projected from it so scaled deltas stay multiples of block_size()
++		std::int64_t m_reported_uploaded_milli = 0;
++
+ #if TORRENT_USE_ASSERTS
+ 		// set to true when torrent is start()ed. It may only be started once
+ 		bool m_was_started = false;
+diff --git a/include/libtorrent/settings_pack.hpp b/include/libtorrent/settings_pack.hpp
+index 3cf3a1c..be37521 100644
+--- a/include/libtorrent/settings_pack.hpp
++++ b/include/libtorrent/settings_pack.hpp
+@@ -16,6 +16,8 @@ see LICENSE file.
+ 
+ #ifndef TORRENT_SETTINGS_PACK_HPP_INCLUDED
+ #define TORRENT_SETTINGS_PACK_HPP_INCLUDED
++#define LIBTORRENT_HAS_UPLOAD_MULTIPLIER 1
++#define LIBTORRENT_HAS_BLOCK_TRACKER_STATS 1
+ 
+ #include "libtorrent/entry.hpp"
+ #include "libtorrent/string_view.hpp"
+@@ -1087,6 +1089,10 @@ namespace aux {
+ 			// naturally evicted.
+ 			apply_filter_to_dht,
+ 
++			// when true, freeze uploaded/downloaded counters sent in tracker announces
++			// and discard deltas accumulated while blocked so re-enabling does not spike
++			block_tracker_stats,
++
+ 			max_bool_setting_internal
+ 		};
+ 
+@@ -2197,6 +2203,10 @@ namespace aux {
+ 			// to 0 to disable WebTorrent offers.
+ 			max_webtorrent_offers,
+ 
++			// upload multiplier applied to reported tracker announce uploaded deltas
++			// expressed in permille (1000 = 1.000x, 1500 = 1.500x, 0 = report 0)
++			upload_multiplier_permille,
++
+ 			max_int_setting_internal
+ 		};
+ 
+diff --git a/src/session_impl.cpp b/src/session_impl.cpp
+index 5d26ace..4efe432 100644
+--- a/src/session_impl.cpp
++++ b/src/session_impl.cpp
+@@ -7014,6 +7014,18 @@ retry:
+ 			static_cast<std::uint32_t>(m_settings.get_int(settings_pack::alert_mask))));
+ 	}
+ 
++	void session_impl::update_tracker_stats_policy()
++	{
++		bool const cur_blocked = m_settings.get_bool(settings_pack::block_tracker_stats);
++		int const cur_permille = m_settings.get_int(settings_pack::upload_multiplier_permille);
++		for (auto& te : m_torrents)
++		{
++			te->flush_tracker_stats_delta(m_prev_block_tracker_stats, m_prev_upload_multiplier_permille);
++		}
++		m_prev_block_tracker_stats = cur_blocked;
++		m_prev_upload_multiplier_permille = cur_permille;
++	}
++
+ 	void session_impl::update_validate_https()
+ 	{
+ #if TORRENT_USE_SSL
+diff --git a/src/settings_pack.cpp b/src/settings_pack.cpp
+index 6d00dd9..429086d 100644
+--- a/src/settings_pack.cpp
++++ b/src/settings_pack.cpp
+@@ -221,6 +221,7 @@ namespace {
+ 		SET(disk_disable_copy_on_write, false, nullptr),
+ 		SET(allow_multiple_connections_per_pid, false, nullptr),
+ 		SET(apply_filter_to_dht, true, nullptr),
++		SET(block_tracker_stats, false, &session_impl::update_tracker_stats_policy),
+ 	}});
+ 
+ 	CONSTEXPR_SETTINGS
+@@ -390,7 +391,8 @@ namespace {
+ 		SET(natpmp_lease_duration, 3600, nullptr),
+ 		SET(min_websocket_announce_interval, 1 * 60, nullptr),
+ 		SET(webtorrent_connection_timeout, 2 * 60, nullptr),
+-		SET(max_webtorrent_offers, 10, nullptr)
++		SET(max_webtorrent_offers, 10, nullptr),
++		SET(upload_multiplier_permille, 1000, &session_impl::update_tracker_stats_policy)
+ 	}});
+ 	// clang-format on
+ 
+diff --git a/src/torrent.cpp b/src/torrent.cpp
+index 5b90b91..c9c140a 100644
+--- a/src/torrent.cpp
++++ b/src/torrent.cpp
+@@ -3530,6 +3530,17 @@ aux::vector<download_priority_t, piece_index_t> file_to_piece_prio(
+ 		}
+ 		if (req.downloaded < 0) req.downloaded = 0;
+ 
++		bool const stats_blocked = settings().get_bool(settings_pack::block_tracker_stats);
++		int const upload_permille = settings().get_int(settings_pack::upload_multiplier_permille);
++		flush_tracker_stats_delta(stats_blocked, upload_permille);
++		req.uploaded = m_reported_uploaded;
++		req.downloaded = m_reported_downloaded;
++		if (stats_blocked)
++		{
++			req.corrupt = 0;
++			req.redundant = 0;
++		}
++
+ 		req.event = e;
+ 
+ 		// since sending our IPv4/v6 address to the tracker may be sensitive. Only
+@@ -10538,6 +10549,49 @@ namespace {
+ 		return &m_web_seeds.back();
+ 	}
+ 
++	void torrent::flush_tracker_stats_delta(bool const was_blocked, int const upload_multiplier_permille)
++	{
++		std::int64_t const raw_up = m_stat.total_payload_upload();
++		std::int64_t raw_down = m_stat.total_payload_download() - m_total_failed_bytes;
++		if (!settings().get_bool(settings_pack::report_true_downloaded))
++		{
++			raw_down -= m_total_redundant_bytes;
++		}
++		if (raw_down < 0) raw_down = 0;
++
++		std::int64_t const delta_up = (raw_up > m_stats_baseline_up) ? (raw_up - m_stats_baseline_up) : 0;
++		std::int64_t const delta_down = (raw_down > m_stats_baseline_down) ? (raw_down - m_stats_baseline_down) : 0;
++		m_stats_baseline_up = raw_up;
++		m_stats_baseline_down = raw_down;
++
++		if (was_blocked) return;
++
++		if (delta_up > 0 && upload_multiplier_permille > 0)
++		{
++			std::int64_t const max_milli = std::numeric_limits<std::int64_t>::max();
++			std::int64_t const product = (delta_up <= max_milli / upload_multiplier_permille)
++				? delta_up * static_cast<std::int64_t>(upload_multiplier_permille)
++				: max_milli;
++			if (m_reported_uploaded_milli > max_milli - product)
++				m_reported_uploaded_milli = max_milli;
++			else
++				m_reported_uploaded_milli += product;
++		}
++		std::int64_t const block = block_size();
++		std::int64_t const candidate = (block > 0 && upload_multiplier_permille != 1000)
++			? (m_reported_uploaded_milli / (1000 * block)) * block
++			: (m_reported_uploaded_milli / 1000);
++		if (candidate > m_reported_uploaded)
++		{
++			m_reported_uploaded = candidate;
++		}
++
++		if (m_reported_downloaded > std::numeric_limits<std::int64_t>::max() - delta_down)
++			m_reported_downloaded = std::numeric_limits<std::int64_t>::max();
++		else
++			m_reported_downloaded += delta_down;
++	}
++
+ 	void torrent::set_session_paused(bool const b)
+ 	{
+ 		if (bool(m_session_paused) == b) return;

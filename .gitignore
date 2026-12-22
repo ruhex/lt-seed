@@ -1,0 +1,17 @@
+build/
+data/
+.cache/
+compile_commands.json
+downloads/
+state/
+*.fastresume
+*.fastresume.tmp
+.DS_Store
+.env
+auth.json
+sessions.json
+api_keys.json
+landing.html
+docs/litemedia-*.png
+__pycache__/
+*.pyc

@@ -1,0 +1,30 @@
+@layer tokens, base, layout, table, modals, responsive;
+
+@layer tokens {
+  :root {
+    color-scheme: dark;
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface-hover: #1f2630;
+    --border: #2a313c;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #3fb950;
+    --accent-dim: rgba(63, 185, 80, 0.14);
+    --blue: #58a6ff;
+    --warn: #d29922;
+    --danger: #f85149;
+    --violet: #bc8cff;
+    --ctrl-h: 32px;
+    --radius: 7px;
+    --sb-w: 0px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --lbl-sent: "Up: ";
+    --lbl-peers: "Peers: ";
+  }
+  html[lang="ru"] {
+    --lbl-sent: "Отд: ";
+    --lbl-peers: "Пиры: ";
+  }
+}
